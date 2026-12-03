@@ -1,40 +1,27 @@
-const DOCTORS = [
-    { id: 1, name: "Dr. Ananya Rao", dept: "Cardiology", ward: "Cardio Wing B", fee: "₹800", slots: "10:00 AM - 2:00 PM", status: "Available" },
-    { id: 2, name: "Dr. Karthik Nair", dept: "Orthopedics", ward: "Ortho Block A", fee: "₹650", slots: "11:00 AM - 4:00 PM", status: "Available" },
-    { id: 3, name: "Dr. Meera Krishnan", dept: "General Medicine", ward: "OPD Floor 1", fee: "₹500", slots: "09:00 AM - 1:00 PM", status: "Busy" },
-    { id: 4, name: "Dr. Rohan Deshmukh", dept: "Pediatrics", ward: "Child Care Wing", fee: "₹600", slots: "02:00 PM - 6:00 PM", status: "Available" }
-];
+const SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_sGqZtQ0iNVtwVxy_uLeaew_RT-7tOHH';
+
+const HEADERS = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    'Content-Type': 'application/json'
+};
 
 const WARDS = [
-    { label: "General Ward Beds Free", value: "24 / 60" },
-    { label: "ICU Beds Available", value: "5 / 16" },
-    { label: "Emergency ER Status", value: "Open 24x7" },
-    { label: "Avg. OPD Wait Time", value: "~15 mins" }
+    { label: 'General Ward Beds Free', value: '24 / 60' },
+    { label: 'ICU Beds Available', value: '5 / 16' },
+    { label: 'Emergency ER Status', value: 'Open 24x7' },
+    { label: 'Avg. OPD Wait Time', value: '~15 mins' }
 ];
 
-let memoryAppts = [];
-
-function readAppts() {
-    try {
-        const saved = window.localStorage.getItem('medipulse_appts');
-        if (saved) memoryAppts = JSON.parse(saved);
-    } catch (_) {}
-    return memoryAppts;
-}
-
-function writeAppts(list) {
-    memoryAppts = list;
-    try {
-        window.localStorage.setItem('medipulse_appts', JSON.stringify(list));
-    } catch (_) {}
-}
+let doctorsCache = [];
 
 function switchTab(tabName, btnEl) {
     document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     document.getElementById(`tab-${tabName}`).classList.add('active');
     if (btnEl) btnEl.classList.add('active');
-    if (tabName === 'appointments') renderAppointments();
+    if (tabName === 'appointments') fetchAppointments();
 }
 
 function renderStats() {
@@ -48,14 +35,16 @@ function renderStats() {
 
 function populateDoctorSelect() {
     const select = document.getElementById('doctor-select');
-    select.innerHTML = DOCTORS.map(d => `<option value="${d.id}">${d.name} — ${d.dept} (${d.fee})</option>`).join('');
+    select.innerHTML = doctorsCache
+        .map(d => `<option value="${d.id}">${d.name} — ${d.dept} (${d.fee})</option>`)
+        .join('');
 }
 
-function fetchDoctors() {
+function renderDoctors() {
     const q = document.getElementById('search-input').value.toLowerCase();
     const dept = document.getElementById('dept-filter').value;
 
-    const filtered = DOCTORS.filter(d => {
+    const filtered = doctorsCache.filter(d => {
         const deptOk = dept === 'All' || d.dept === dept;
         const searchOk = !q ||
             d.name.toLowerCase().includes(q) ||
@@ -90,39 +79,68 @@ function fetchDoctors() {
     `).join('');
 }
 
+async function fetchDoctors() {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/doctors?select=*&order=id.asc`, {
+        headers: HEADERS
+    });
+    const grid = document.getElementById('doctors-grid');
+
+    if (!res.ok) {
+        grid.innerHTML = `<p style="color:#dc2626; grid-column:1/-1; text-align:center;">Could not load doctors from Supabase. Check your SUPABASE_URL and table policies.</p>`;
+        return;
+    }
+
+    doctorsCache = await res.json();
+    populateDoctorSelect();
+    renderDoctors();
+}
+
 function quickBook(docId) {
     document.getElementById('doctor-select').value = docId;
     switchTab('book', document.querySelectorAll('.nav-btn')[2]);
 }
 
-function submitAppointment(e) {
+async function submitAppointment(e) {
     e.preventDefault();
-    const doc = DOCTORS.find(d => d.id === Number(document.getElementById('doctor-select').value));
-    const list = [...readAppts()];
-
-    list.unshift({
-        id: Date.now(),
+    const payload = {
+        doctor_id: Number(document.getElementById('doctor-select').value),
         patient: document.getElementById('patient-name').value.trim(),
         phone: document.getElementById('patient-phone').value.trim(),
-        doctor_name: doc ? doc.name : 'Specialist',
-        doctor_dept: doc ? doc.dept : 'OPD',
         appt_date: document.getElementById('appt-date').value,
-        reason: document.getElementById('appt-reason').value.trim(),
-        status: 'Confirmed'
+        reason: document.getElementById('appt-reason').value.trim()
+    };
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/appointments`, {
+        method: 'POST',
+        headers: { ...HEADERS, Prefer: 'return=representation' },
+        body: JSON.stringify(payload)
     });
 
-    writeAppts(list);
-    document.getElementById('appt-count').innerText = list.length;
+    if (!res.ok) {
+        alert('Could not save appointment to Supabase.');
+        return;
+    }
+
     document.getElementById('book-form').reset();
-    alert('Appointment booked!');
-    fetchAppointments();
+    alert('Appointment saved to Supabase!');
+    await fetchAppointments();
     switchTab('appointments', document.querySelectorAll('.nav-btn')[1]);
 }
 
-function fetchAppointments() {
-    const list = readAppts();
-    document.getElementById('appt-count').innerText = list.length;
+async function fetchAppointments() {
+    const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/appointments?select=*,doctors(name,dept)&order=id.desc`,
+        { headers: HEADERS }
+    );
     const container = document.getElementById('appointments-list');
+
+    if (!res.ok) {
+        container.innerHTML = `<p style="color:#dc2626;">Could not load appointments from Supabase.</p>`;
+        return;
+    }
+
+    const list = await res.json();
+    document.getElementById('appt-count').innerText = list.length;
 
     if (list.length === 0) {
         container.innerHTML = `<p style="color:#64748b;">No appointments booked yet.</p>`;
@@ -134,7 +152,8 @@ function fetchAppointments() {
             <div>
                 <h3>${a.patient} <span style="font-size:0.85rem; color:#64748b;">(${a.phone})</span></h3>
                 <p style="font-size:0.9rem;">
-                    <strong>${a.doctor_name}</strong> (${a.doctor_dept}) • Date: <strong>${a.appt_date}</strong>
+                    <strong>${a.doctors?.name || 'Specialist'}</strong> (${a.doctors?.dept || 'OPD'}) •
+                    Date: <strong>${a.appt_date}</strong>
                 </p>
                 <p style="font-size:0.85rem; color:#64748b;">Reason: ${a.reason}</p>
             </div>
@@ -143,9 +162,8 @@ function fetchAppointments() {
     `).join('');
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     renderStats();
-    populateDoctorSelect();
-    fetchDoctors();
-    fetchAppointments();
+    await fetchDoctors();
+    await fetchAppointments();
 });
