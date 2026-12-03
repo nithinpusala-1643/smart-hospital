@@ -1,6 +1,5 @@
-const SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
+const SUPABASE_URL = 'https://ijjyf2nphtunrmwbpqzg.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_sGqZtQ0iNVtwVxy_uLeaew_RT-7tOHH';
-
 const HEADERS = {
     apikey: SUPABASE_ANON_KEY,
     Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
