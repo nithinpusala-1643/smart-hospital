@@ -1,5 +1,6 @@
-const SUPABASE_URL = 'https://ijjyf2nphtunrmwbpqzg.supabase.co';
+const SUPABASE_URL = 'https://fjxjvzhpntdhrlwbpqzg.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_sGqZtQ0iNVtwVxy_uLeaew_RT-7tOHH';
+
 const HEADERS = {
     apikey: SUPABASE_ANON_KEY,
     Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
@@ -79,19 +80,22 @@ function renderDoctors() {
 }
 
 async function fetchDoctors() {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/doctors?select=*&order=id.asc`, {
-        headers: HEADERS
-    });
     const grid = document.getElementById('doctors-grid');
-
-    if (!res.ok) {
-        grid.innerHTML = `<p style="color:#dc2626; grid-column:1/-1; text-align:center;">Could not load doctors from Supabase. Check your SUPABASE_URL and table policies.</p>`;
-        return;
+    try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/doctors?select=*&order=id.asc`, {
+            headers: HEADERS
+        });
+        if (!res.ok) {
+            const errText = await res.text();
+            grid.innerHTML = `<p style="color:#dc2626; grid-column:1/-1; text-align:center;">Doctors error (${res.status}): ${errText}</p>`;
+            return;
+        }
+        doctorsCache = await res.json();
+        populateDoctorSelect();
+        renderDoctors();
+    } catch (err) {
+        grid.innerHTML = `<p style="color:#dc2626; grid-column:1/-1; text-align:center;">Network error loading doctors: ${err.message}</p>`;
     }
-
-    doctorsCache = await res.json();
-    populateDoctorSelect();
-    renderDoctors();
 }
 
 function quickBook(docId) {
@@ -109,56 +113,65 @@ async function submitAppointment(e) {
         reason: document.getElementById('appt-reason').value.trim()
     };
 
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/appointments`, {
-        method: 'POST',
-        headers: { ...HEADERS, Prefer: 'return=representation' },
-        body: JSON.stringify(payload)
-    });
+    try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/appointments`, {
+            method: 'POST',
+            headers: { ...HEADERS, Prefer: 'return=representation' },
+            body: JSON.stringify(payload)
+        });
 
-    if (!res.ok) {
-        alert('Could not save appointment to Supabase.');
-        return;
+        if (!res.ok) {
+            const errText = await res.text();
+            alert(`Booking failed (${res.status}): ${errText}`);
+            return;
+        }
+
+        document.getElementById('book-form').reset();
+        alert('Appointment saved to Supabase!');
+        await fetchAppointments();
+        switchTab('appointments', document.querySelectorAll('.nav-btn')[1]);
+    } catch (err) {
+        alert(`Network error booking appointment: ${err.message}`);
     }
-
-    document.getElementById('book-form').reset();
-    alert('Appointment saved to Supabase!');
-    await fetchAppointments();
-    switchTab('appointments', document.querySelectorAll('.nav-btn')[1]);
 }
 
 async function fetchAppointments() {
-    const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/appointments?select=*,doctors(name,dept)&order=id.desc`,
-        { headers: HEADERS }
-    );
     const container = document.getElementById('appointments-list');
+    try {
+        const res = await fetch(
+            `${SUPABASE_URL}/rest/v1/appointments?select=*,doctors(name,dept)&order=id.desc`,
+            { headers: HEADERS }
+        );
+        if (!res.ok) {
+            const errText = await res.text();
+            container.innerHTML = `<p style="color:#dc2626;">Appointments error (${res.status}): ${errText}</p>`;
+            return;
+        }
 
-    if (!res.ok) {
-        container.innerHTML = `<p style="color:#dc2626;">Could not load appointments from Supabase.</p>`;
-        return;
-    }
+        const list = await res.json();
+        document.getElementById('appt-count').innerText = list.length;
 
-    const list = await res.json();
-    document.getElementById('appt-count').innerText = list.length;
+        if (list.length === 0) {
+            container.innerHTML = `<p style="color:#64748b;">No appointments booked yet.</p>`;
+            return;
+        }
 
-    if (list.length === 0) {
-        container.innerHTML = `<p style="color:#64748b;">No appointments booked yet.</p>`;
-        return;
-    }
-
-    container.innerHTML = list.map(a => `
-        <div class="appt-card">
-            <div>
-                <h3>${a.patient} <span style="font-size:0.85rem; color:#64748b;">(${a.phone})</span></h3>
-                <p style="font-size:0.9rem;">
-                    <strong>${a.doctors?.name || 'Specialist'}</strong> (${a.doctors?.dept || 'OPD'}) •
-                    Date: <strong>${a.appt_date}</strong>
-                </p>
-                <p style="font-size:0.85rem; color:#64748b;">Reason: ${a.reason}</p>
+        container.innerHTML = list.map(a => `
+            <div class="appt-card">
+                <div>
+                    <h3>${a.patient} <span style="font-size:0.85rem; color:#64748b;">(${a.phone})</span></h3>
+                    <p style="font-size:0.9rem;">
+                        <strong>${a.doctors?.name || 'Specialist'}</strong> (${a.doctors?.dept || 'OPD'}) •
+                        Date: <strong>${a.appt_date}</strong>
+                    </p>
+                    <p style="font-size:0.85rem; color:#64748b;">Reason: ${a.reason}</p>
+                </div>
+                <span class="badge Available">${a.status || 'Confirmed'}</span>
             </div>
-            <span class="badge Available">${a.status || 'Confirmed'}</span>
-        </div>
-    `).join('');
+        `).join('');
+    } catch (err) {
+        container.innerHTML = `<p style="color:#dc2626;">Network error loading appointments: ${err.message}</p>`;
+    }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
