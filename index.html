@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediPulse | Smart Hospital System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">Medi<span>Pulse</span></div>
+        <nav class="nav-links">
+            <button class="nav-btn active" onclick="switchTab('overview', this)">Overview & Doctors</button>
+            <button class="nav-btn" onclick="switchTab('appointments', this)">Appointments (<span id="appt-count">0</span>)</button>
+            <button class="nav-btn primary-outline" onclick="switchTab('book', this)">+ Book Appointment</button>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- TAB 1: OVERVIEW & DOCTORS -->
+        <section id="tab-overview" class="tab-section active">
+            <div class="hero">
+                <h1>Smart Hospital & Appointment Portal</h1>
+                <p>Real-time ward availability, specialist doctors, and instant outpatient booking.</p>
+                <div class="stats-grid" id="stats-grid"></div>
+                <div class="search-bar">
+                    <input type="text" id="search-input" placeholder="Search doctor, specialization, or ward..." onkeyup="renderDoctors()">
+                    <select id="dept-filter" onchange="renderDoctors()">
+                        <option value="All">All Departments</option>
+                        <option value="Cardiology">Cardiology</option>
+                        <option value="Orthopedics">Orthopedics</option>
+                        <option value="General Medicine">General Medicine</option>
+                        <option value="Pediatrics">Pediatrics</option>
+                    </select>
+                </div>
+            </div>
+            <div id="doctors-grid" class="cards-grid"></div>
+        </section>
+
+        <!-- TAB 2: APPOINTMENTS -->
+        <section id="tab-appointments" class="tab-section">
+            <h2>Scheduled Appointments</h2>
+            <div id="appointments-list" class="appointments-list"></div>
+        </section>
+
+        <!-- TAB 3: BOOK APPOINTMENT -->
+        <section id="tab-book" class="tab-section">
+            <div class="form-card">
+                <h2>Book a Doctor Appointment</h2>
+                <form id="book-form" onsubmit="submitAppointment(event)">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Patient Full Name *</label>
+                            <input type="text" id="patient-name" placeholder="Enter patient name" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone / Contact *</label>
+                            <input type="text" id="patient-phone" placeholder="e.g., +91 98765 43210" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Select Doctor *</label>
+                            <select id="doctor-select" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Preferred Date *</label>
+                            <input type="date" id="appt-date" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Symptoms / Reason for Visit *</label>
+                        <textarea id="appt-reason" rows="3" placeholder="Briefly describe symptoms or consultation type..." required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-primary">Confirm Appointment</button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
